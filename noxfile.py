@@ -133,7 +133,7 @@ def _audit_ignores() -> list[str]:
     import tomllib
 
     today = datetime.now(timezone.utc).date()
-    entries = tomllib.loads(Path("osv-scanner.toml").read_text())["IgnoredVulns"]
+    entries = tomllib.loads(Path("osv-scanner.toml").read_text()).get("IgnoredVulns", [])
     return [
         arg
         for entry in entries
