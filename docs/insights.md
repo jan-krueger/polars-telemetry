@@ -76,8 +76,9 @@ as it finishes, and the findings go to every exporter:
 fires: |
   A node the streaming engine cannot run. Polars hands its whole input to the
   in-memory engine in one call, and the pipeline waits for it. Polars marks the
-  same nodes in its own plan graph. Common causes: median, quantile or mode in a
-  group-by; `rank().over()` before Polars 2.0.
+  same nodes in its own plan graph. Common causes: `median().over()`; median,
+  quantile or mode in a group-by up to Polars 2.2; `rank().over()` before
+  Polars 2.0.
 fix: |
   Operations the streaming engine runs natively. With
   `Config(describe_fallbacks=True)`, the default, the node's **Runs** property in
