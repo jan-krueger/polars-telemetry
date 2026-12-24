@@ -64,6 +64,8 @@ POLARS_PHYSICAL_KINDS = sorted(
         "Reduce",
         "Repeat",
         "Reverse",
+        "Explode",
+        "IntRange",
         "Rle",
         "RleId",
         "RollingFixedWindowFunction",
