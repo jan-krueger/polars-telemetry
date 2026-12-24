@@ -76,6 +76,13 @@ export function nodeFacts(node: PlanNode, plan: PlanNode[]): Fact[] {
     const skew = m.largest_morsel_received! / (m.rows_received / m.morsels_received);
     out.push({ key: "morsel_skew", label: "Morsel skew", value: `${num(skew, 2)}×` });
   }
+  if (node.spill?.length) {
+    const total = (key: "bytes_spilled" | "bytes_unspilled" | "spill_time_ns" | "unspill_time_ns") =>
+      node.spill.reduce((sum, s) => sum + s[key], 0);
+    out.push({ key: "spilled", label: "Spilled", value: bytes(total("bytes_spilled")) });
+    out.push({ key: "unspilled", label: "Read back", value: bytes(total("bytes_unspilled")) });
+    out.push({ key: "spill_time", label: "Spill time", value: ms((total("spill_time_ns") + total("unspill_time_ns")) / 1e6) });
+  }
   return out;
 }
 

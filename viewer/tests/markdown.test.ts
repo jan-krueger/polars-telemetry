@@ -9,7 +9,7 @@ if ("problem" in read) throw new Error(read.problem);
 const base = read.profile;
 
 const node = (id: number, kind: string, inputs: number[], ms: number, rows: number, role = "projection"): PlanNode =>
-  ({ id, kind, role, label: "", inputs, properties: {}, custom: [],
+  ({ id, kind, role, label: "", inputs, properties: {}, custom: [], spill: [],
      metrics: { total_time_ns: ms * 1e6, rows_sent: rows, rows_received: rows } }) as unknown as PlanNode;
 
 describe("plan tree", () => {

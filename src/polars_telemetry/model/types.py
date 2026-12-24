@@ -221,6 +221,18 @@ class CustomMetric:
 
 
 @dataclass(frozen=True, slots=True)
+class SpillMetric:
+    """What a node moved to disk to stay within memory, under polars' name for the
+    part of it that did, such as `sort`. Bytes are the size in memory."""
+
+    name: str
+    bytes_spilled: int
+    bytes_unspilled: int
+    spill_time_ns: int
+    unspill_time_ns: int
+
+
+@dataclass(frozen=True, slots=True)
 class NodeMetrics:
     """Cumulative counters for one node at the end of the query."""
 
@@ -245,6 +257,8 @@ class NodeMetrics:
     io_total_bytes_sent: int
     done: bool
     custom: tuple[CustomMetric, ...] = ()
+    spill: tuple[SpillMetric, ...] = ()
+    """Only the parts that spilled; empty also on a polars that does not report it."""
 
     @property
     def cpu_ms(self) -> float:
@@ -256,7 +270,7 @@ class NodeMetrics:
 
 
 COUNTER_NAMES: tuple[str, ...] = tuple(
-    f.name for f in fields(NodeMetrics) if f.name not in {"node_id", "done", "custom"}
+    f.name for f in fields(NodeMetrics) if f.name not in {"node_id", "done", "custom", "spill"}
 )
 """Every per-node counter, in one place: decoding, model construction and the
 profile document all derive from this."""

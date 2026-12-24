@@ -1,7 +1,7 @@
 // Storage keeps raw documents and reads them on every load: no migrations, and a newer reader improves old sessions.
 
 import { nodeMarks, nodeSubject, nodeVariant, roleOf, type RawNode } from "../lib/polars";
-import type { CustomMetric, Finding, FindingLevel, Measure, Metrics, PlanNode, Profile, Replay, Series, SessionInfo } from "./profile";
+import type { CustomMetric, Finding, FindingLevel, Measure, Metrics, PlanNode, Profile, Replay, Series, SessionInfo, SpillMetric } from "./profile";
 import { isEvent, profilesFromEvents } from "./events";
 import { SCHEMA_PREFIX, isObject } from "./schema";
 import { ranOf } from "../lib/time";
@@ -79,6 +79,7 @@ function readNodes(value: unknown, side: string): PlanNode[] | string {
       properties: node.properties ?? {},
       metrics: isObject(entry.metrics) ? (scalars(entry.metrics) as Metrics) : null,
       custom: isObject(entry.metrics) && Array.isArray(entry.metrics.custom) ? entry.metrics.custom.flatMap(readCustom) : [],
+      spill: isObject(entry.metrics) && Array.isArray(entry.metrics.spill) ? entry.metrics.spill.flatMap(readSpill) : [],
     });
   }
   return nodes;
@@ -87,6 +88,17 @@ function readNodes(value: unknown, side: string): PlanNode[] | string {
 function readCustom(c: unknown): CustomMetric[] {
   if (!isObject(c) || typeof c.key !== "string") return [];
   return [{ key: c.key, unit: typeof c.unit === "string" ? c.unit : "1", value: Number.isFinite(c.value) ? (c.value as number) : null }];
+}
+
+function readSpill(s: unknown): SpillMetric[] {
+  if (!isObject(s) || typeof s.name !== "string") return [];
+  return [{
+    name: s.name,
+    bytes_spilled: num(s.bytes_spilled),
+    bytes_unspilled: num(s.bytes_unspilled),
+    spill_time_ns: num(s.spill_time_ns),
+    unspill_time_ns: num(s.unspill_time_ns),
+  }];
 }
 
 function readV1(raw: Record<string, unknown>, schema: string, position?: number): Read {

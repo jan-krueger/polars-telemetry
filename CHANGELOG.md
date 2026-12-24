@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Ready for the next Polars release: a node that spilled to disk records how
+  much and for how long as `spill`, in profiles, events and `polars.plan`, and
+  the viewer shows it in the node's metrics. The new `Explode` and `IntRange`
+  nodes are recognised.
+
 ## [0.12.0] - 2026-11-24
 
 ### Added

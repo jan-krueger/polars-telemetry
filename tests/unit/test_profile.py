@@ -58,12 +58,12 @@ def test_carries_both_plans_with_properties(query):
 def test_every_counter_polars_delivers_is_in_the_document(query):
     import dataclasses
 
-    expected = {f.name for f in dataclasses.fields(NodeMetrics)} - {"node_id", "custom"}
+    expected = {f.name for f in dataclasses.fields(NodeMetrics)} - {"node_id", "custom", "spill"}
     physical = build_profile(query)["plan"]["physical"]
     with_metrics = [n for n in physical if "metrics" in n]
     assert with_metrics
     for node in with_metrics:
-        assert set(node["metrics"]) - {"custom"} == expected
+        assert set(node["metrics"]) - {"custom", "spill"} == expected
 
 
 def test_a_nodes_custom_metrics_are_written_with_their_units(query):

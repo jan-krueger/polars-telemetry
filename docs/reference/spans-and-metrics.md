@@ -120,7 +120,8 @@ not a total — Polars called `close()` before the engine had finished flushing.
 Off by default; enable with `Config(include_plan=True)`. Kilobytes per span.
 The JSON is `{"physical": [...], "logical": [...]}`: each node has `id`,
 `kind` and `inputs`; physical nodes add `done`, the counters under the names in
-`export.attributes.PLAN_JSON_FIELDS` (times in ms), and from Polars 2 `custom`.
+`export.attributes.PLAN_JSON_FIELDS` (times in ms), from Polars 2 `custom`,
+and from the first Polars after 2.2 `spill`.
 
 #### Custom node metrics
 
@@ -133,6 +134,18 @@ others pass through unchanged:
 | --- | --- | --- |
 | `group_by.actual_groups` | 1 | Groups the group-by found |
 | `group_by.estimated_groups` | 1 | Groups Polars estimated in advance, to size its tables |
+
+#### Spill metrics
+
+From the first Polars after 2.2, a node that moved data to disk to stay within
+memory has `spill`, in profiles and in `polars.plan`: a list with one entry per
+part of the node that spilled. A node without `spill` spilled nothing.
+
+| Key | What it is |
+| --- | --- |
+| `name` | Polars' name for the part, such as `sort` or `equi-join-partition` |
+| `bytes_spilled`, `bytes_unspilled` | Data written to disk and read back, by its size in memory |
+| `spill_time_ns`, `unspill_time_ns` | Time spent on each. Operations that overlap each count in full, so the sum can exceed the query's wall time |
 
 ### Insights
 

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { PlanNode, Profile } from "../src/model/profile";
 import { compact, inputs, customLabel, customValue, joinGrowth, nodeFacts, shapeName, span } from "../src/lib/format";
+import { GLOSSARY } from "../src/lib/glossary";
+import { readProfile } from "../src/model/read";
 
 const asProfile = (p: object) => p as unknown as Profile;
 const profile = (over = {}) => asProfile({
@@ -96,5 +98,28 @@ describe("custom node metrics", () => {
     expect(customValue({ key: "k", unit: "By", value: 2 * 1048576 })).toBe("2.0 MiB");
     expect(customValue({ key: "k", unit: "ns", value: 5e6 })).toBe("5.00 ms");
     expect(customValue({ key: "k", unit: "1", value: null })).toBe("—");
+  });
+});
+
+describe("spill metrics", () => {
+  const read = (metrics: Record<string, unknown>) => {
+    const node = { id: 1, kind: "Sort", inputs: [], properties: {}, metrics };
+    const result = readProfile({ schema: "polars-telemetry/profile@1", plan: { physical: [node], logical: [] } });
+    if ("problem" in result) throw new Error(result.problem);
+    return result.profile.plan.physical;
+  };
+  const part = (name: string) =>
+    ({ name, bytes_spilled: 2 * 1048576, bytes_unspilled: 1048576, spill_time_ns: 3e6, unspill_time_ns: 1e6 });
+
+  it("add up the parts of a node, with an explanation for each figure", () => {
+    const plan = read({ rows_sent: 1, spill: [part("sort"), part("sort-partition"), "not a part"] });
+    const facts = nodeFacts(plan[0]!, plan);
+    expect(facts.map((f) => [f.key, f.value])).toEqual([["spilled", "4.0 MiB"], ["unspilled", "2.0 MiB"], ["spill_time", "8.00 ms"]]);
+    expect(facts.filter((f) => !GLOSSARY[f.key])).toEqual([]);
+  });
+
+  it("are not shown for a node that did not spill", () => {
+    const plan = read({ rows_sent: 1 });
+    expect(nodeFacts(plan[0]!, plan)).toEqual([]);
   });
 });

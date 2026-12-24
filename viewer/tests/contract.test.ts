@@ -15,7 +15,7 @@ const NOT_SHOWN = new Set(["node_id", "done"]);
 
 describe("the profile contract", () => {
   it("shows every counter the exporter writes", () => {
-    const shown = new Set([...COUNTERS.map((c) => c.key), "custom"]);
+    const shown = new Set([...COUNTERS.map((c) => c.key), "custom", "spill"]);
     const unshown = profile.plan.physical.flatMap((n) => Object.keys(n.metrics ?? {}))
       .filter((k) => !shown.has(k) && !NOT_SHOWN.has(k));
     expect([...new Set(unshown)]).toEqual([]);

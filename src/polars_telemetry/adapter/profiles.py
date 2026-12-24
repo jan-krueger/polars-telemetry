@@ -249,8 +249,9 @@ def _counters(metrics: Mapping[str, Any]) -> dict[str, Any]:
     }
     if isinstance(metrics.get("done"), bool):
         kept["done"] = metrics["done"]
-    if isinstance(metrics.get("custom"), list):
-        kept["custom"] = metrics["custom"]
+    for name in ("custom", "spill"):
+        if isinstance(metrics.get(name), list):
+            kept[name] = metrics[name]
     return kept
 
 
