@@ -23,8 +23,15 @@ PLAN_FIELDS: frozenset[str] = frozenset({"id", "input_ids", "properties"})
 # polars' counter names are the model's field names; should they ever diverge,
 # the translation belongs in the dialect, not here.
 METRIC_FIELDS: frozenset[str] = frozenset({*COUNTER_NAMES, "phys_node_key", "done"})
-OPTIONAL_METRIC_FIELDS: frozenset[str] = frozenset({"custom"})
-"""Sent only by newer polars: `custom` since 2.0."""
+OPTIONAL_METRIC_FIELDS: frozenset[str] = frozenset({"custom", "spill"})
+"""Sent only by newer polars: `custom` since 2.0, `spill` after 2.2."""
+
+SPILL_COUNTERS: tuple[str, ...] = (
+    "bytes_spilled",
+    "bytes_unspilled",
+    "spill_time_ns",
+    "unspill_time_ns",
+)
 
 _COUNTER_FIELDS: frozenset[str] = METRIC_FIELDS - {"done"}
 
@@ -133,6 +140,9 @@ def metrics_additions(records: list[dict[str, Any]]) -> list[str]:
         custom = record.get("custom", [])
         if not isinstance(custom, list) or not all(_custom_metric(c) for c in custom):
             additions.append(f"record {index}: custom metrics in an unknown shape, left out")
+        spill = record.get("spill", [])
+        if not isinstance(spill, list) or not all(is_spill_metric(s) for s in spill):
+            additions.append(f"record {index}: spill metrics in an unknown shape, left out")
     return additions
 
 
@@ -167,6 +177,18 @@ def _custom_metric(entry: object) -> bool:
         isinstance(entry.get("key"), str)
         and isinstance(entry.get("unit"), str)
         and (value is None or (isinstance(value, int) and not isinstance(value, bool)))
+    )
+
+
+def is_spill_metric(entry: object) -> bool:
+    """Whether polars' entry for one spilling part of a node has the known shape."""
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("name"), str)
+        and all(
+            isinstance(value := entry.get(name), int) and not isinstance(value, bool)
+            for name in SPILL_COUNTERS
+        )
     )
 
 

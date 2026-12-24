@@ -72,7 +72,8 @@
       "type": "object",
       "properties": {
         "done": { "type": "boolean" },
-        "custom": { "type": "array", "items": { "$ref": "#/$defs/custom" } }
+        "custom": { "type": "array", "items": { "$ref": "#/$defs/custom" } },
+        "spill": { "type": "array", "items": { "$ref": "#/$defs/spill" } }
       },
       "additionalProperties": { "type": "integer", "minimum": 0 }
     },
@@ -83,6 +84,18 @@
         "key": { "type": "string" },
         "unit": { "type": "string" },
         "value": { "type": ["number", "null"] }
+      }
+    },
+    "spill": {
+      "description": "What one part of a node moved to disk and read back. Bytes are the size in memory.",
+      "type": "object",
+      "required": ["name", "bytes_spilled", "bytes_unspilled", "spill_time_ns", "unspill_time_ns"],
+      "properties": {
+        "name": { "type": "string" },
+        "bytes_spilled": { "type": "integer", "minimum": 0 },
+        "bytes_unspilled": { "type": "integer", "minimum": 0 },
+        "spill_time_ns": { "type": "integer", "minimum": 0 },
+        "unspill_time_ns": { "type": "integer", "minimum": 0 }
       }
     },
     "finding": {

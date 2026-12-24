@@ -77,6 +77,10 @@ importable from `polars_telemetry`; the others show their module.
     options:
       show_root_full_path: true
 
+::: polars_telemetry.model.types.SpillMetric
+    options:
+      show_root_full_path: true
+
 ::: polars_telemetry.model.types.Progress
     options:
       show_root_full_path: true

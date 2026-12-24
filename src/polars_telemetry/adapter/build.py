@@ -9,12 +9,20 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from polars_telemetry.adapter.decode import SPILL_COUNTERS, is_spill_metric
 from polars_telemetry.adapter.dialect import described, facets, role_of
 from polars_telemetry.adapter.fingerprint import fingerprint
 from polars_telemetry.adapter.traits import with_traits
 from polars_telemetry.model.diagnostics import derive
 from polars_telemetry.model.insights import evaluate
-from polars_telemetry.model.types import COUNTER_NAMES, CustomMetric, NodeMetrics, PlanNode, Query
+from polars_telemetry.model.types import (
+    COUNTER_NAMES,
+    CustomMetric,
+    NodeMetrics,
+    PlanNode,
+    Query,
+    SpillMetric,
+)
 
 
 def build_plan(records: list[dict[str, Any]]) -> dict[int, PlanNode]:
@@ -45,6 +53,7 @@ def build_metrics(records: list[dict[str, Any]]) -> dict[int, NodeMetrics]:
             done=bool(record.get("done", False)),
             **{name: int(record.get(name, 0)) for name in COUNTER_NAMES},
             custom=_custom(record.get("custom")),
+            spill=_spill(record.get("spill")),
         )
     return metrics
 
@@ -62,6 +71,17 @@ def _custom(entries: object) -> tuple[CustomMetric, ...]:
         )
         for entry in entries
         if isinstance(entry, dict) and isinstance(entry.get("key"), str)
+    )
+
+
+def _spill(entries: object) -> tuple[SpillMetric, ...]:
+    """The parts of a node that spilled: polars lists every part that could."""
+    if not isinstance(entries, list):
+        return ()
+    return tuple(
+        SpillMetric(entry["name"], **{name: entry[name] for name in SPILL_COUNTERS})
+        for entry in entries
+        if is_spill_metric(entry) and any(entry[name] for name in SPILL_COUNTERS)
     )
 
 

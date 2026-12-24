@@ -13,6 +13,7 @@ polars has added a twentieth counter.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from polars_telemetry._version import __version__
@@ -21,7 +22,7 @@ from polars_telemetry.model.insights.finding import SCHEMA as INSIGHTS_SCHEMA
 from polars_telemetry.model.types import COUNTER_NAMES
 
 if TYPE_CHECKING:
-    from polars_telemetry.model.types import NodeMetrics, PlanNode, Query
+    from polars_telemetry.model.types import CustomMetric, NodeMetrics, PlanNode, Query, SpillMetric
 
 SCHEMA = "polars-telemetry/profile@1"
 
@@ -42,6 +43,17 @@ def _trace_context() -> dict[str, str]:
         return {}
 
 
+def reported(metric: NodeMetrics) -> dict[str, list[dict[str, Any]]]:
+    """The figures only some nodes report, each under its key when there are any."""
+    lists: dict[str, tuple[CustomMetric | SpillMetric, ...]] = {
+        "custom": metric.custom,
+        "spill": metric.spill,
+    }
+    return {
+        name: [asdict(entry) for entry in entries] for name, entries in lists.items() if entries
+    }
+
+
 def _metrics(metric: NodeMetrics | None) -> dict[str, Any] | None:
     if metric is None:
         return None
@@ -49,11 +61,7 @@ def _metrics(metric: NodeMetrics | None) -> dict[str, Any] | None:
         **{name: getattr(metric, name) for name in COUNTER_NAMES},
         "done": metric.done,
     }
-    if metric.custom:
-        counters["custom"] = [
-            {"key": c.key, "unit": c.unit, "value": c.value} for c in metric.custom
-        ]
-    return counters
+    return {**counters, **reported(metric)}
 
 
 def _node(node: PlanNode, metric: NodeMetrics | None) -> dict[str, Any]:

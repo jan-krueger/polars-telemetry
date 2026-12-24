@@ -99,7 +99,7 @@ import polars as pl
 import polars_telemetry as pt
 lf = pl.LazyFrame({"g": [i % 7 for i in range(1_000)], "v": list(range(1_000))})
 with pt.profile(pt.Config(describe_fallbacks=sys.argv[1] == "on")) as session:
-    lf.group_by("g").agg(pl.col("v").median()).collect()
+    lf.select(pl.col("v").median().over("g")).collect()
 nodes = [n for d in session.profiles() for n in d["plan"]["physical"]]
 fallbacks = [n["properties"] for n in nodes if n["kind"] == "InMemoryMap"]
 env = os.environ.get("POLARS_STREAM_ALWAYS_PREPARE_VISUALIZATION_DATA")
@@ -127,7 +127,7 @@ def test_an_in_memory_fallback_says_what_it_runs_only_when_asked(describe: str) 
         check=True,
     )
     result = json.loads(out.stdout.strip().splitlines()[-1])
-    assert result["fallbacks"], "median in a group-by no longer falls back to the in-memory engine"
+    assert result["fallbacks"], "median().over() no longer falls back to the in-memory engine"
     described = [props.get("format_str") for props in result["fallbacks"]]
     if describe == "on":
         assert all(text and ".median(" in text for text in described)
@@ -228,3 +228,36 @@ def test_a_group_by_reports_its_groups_from_polars_2() -> None:
         return
     actual = [c["value"] for c in result["custom"] if c["key"] == "group_by.actual_groups"]
     assert actual == [7], result["custom"]
+
+
+_SPILL = """
+import json
+import polars as pl
+import polars_telemetry as pt
+n = 3_000_000
+lf = pl.LazyFrame({"i": pl.int_range(0, n, eager=True)}).with_columns(h=pl.col("i").hash())
+with pt.profile() as session:
+    lf.sort("h").select(pl.len(), pl.col("i").first()).collect(engine="streaming")
+nodes = [n for d in session.profiles() for n in d["plan"]["physical"]]
+spill = [s for n in nodes if n["kind"] == "Sort" for s in n["metrics"].get("spill", [])]
+print(json.dumps({"version": pl.__version__, "spill": spill}))
+"""
+
+
+def test_a_sort_over_its_memory_budget_reports_its_spill_after_polars_2_2() -> None:
+    import os
+    import subprocess
+    import sys
+
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _SPILL],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "POLARS_OOC_MEMORY_BUDGET_MB": "10"},
+        check=True,
+    )
+    result = json.loads(out.stdout.strip().splitlines()[-1])
+    major, minor = (int(part) for part in result["version"].split(".")[:2])
+    if (major, minor) < (2, 3):
+        pytest.skip("polars reports spilling after 2.2")
+    assert sum(s["bytes_spilled"] for s in result["spill"]) > 0, result

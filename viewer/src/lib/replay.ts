@@ -116,7 +116,7 @@ export function nodeAt(node: PlanNode, moment: Moment): PlanNode {
   let byNode = placed.get(metrics);
   if (!byNode) placed.set(metrics, (byNode = new WeakMap()));
   let at = byNode.get(node);
-  if (!at) byNode.set(node, (at = { ...node, metrics, custom: [] }));
+  if (!at) byNode.set(node, (at = { ...node, metrics, custom: [], spill: [] }));
   return at;
 }
 

@@ -37,7 +37,7 @@ from uuid import uuid4
 
 from polars_telemetry._version import __version__
 from polars_telemetry.export.file import RotatingFile
-from polars_telemetry.export.profile import build_profile
+from polars_telemetry.export.profile import build_profile, reported
 from polars_telemetry.model.types import COUNTER_NAMES
 
 if TYPE_CHECKING:
@@ -59,10 +59,7 @@ def _counters(progress: Progress) -> dict[str, dict[str, Any]]:
         }
         if metric.done:
             counters["done"] = True
-        if metric.custom:
-            counters["custom"] = [
-                {"key": c.key, "unit": c.unit, "value": c.value} for c in metric.custom
-            ]
+        counters.update(reported(metric))
         nodes[str(node_id)] = counters
     return nodes
 

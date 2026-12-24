@@ -13,6 +13,15 @@ export interface CustomMetric {
   value: number | null;
 }
 
+/** What one part of a node moved to disk and read back; sizes are in memory. */
+export interface SpillMetric {
+  name: string;
+  bytes_spilled: number;
+  bytes_unspilled: number;
+  spill_time_ns: number;
+  unspill_time_ns: number;
+}
+
 export interface PlanNode {
   id: number;
   kind: string;
@@ -26,6 +35,7 @@ export interface PlanNode {
   properties: Record<string, unknown>;
   metrics: Metrics | null;
   custom: CustomMetric[];
+  spill: SpillMetric[];
 }
 
 export interface CallSite {
