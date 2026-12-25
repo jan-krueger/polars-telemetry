@@ -148,7 +148,7 @@ function PlanView({ plan, positions, logical, selectedId, onSelect, thresholdMs,
           <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--axis)" />
           <MiniMap pannable zoomable nodeClassName={miniClass} style={MINI} />
           <Controls showInteractive={false} />
-          <Refit when={alone} />
+          <Refit when={alone} size={size} />
           <InView id={selectedId} positions={positions} />
           <Distance onChange={setFar} onFitted={setFitted} />
           <Reveal request={reveal} positions={positions} />
@@ -208,16 +208,18 @@ function Focus({ steps, step, onFocus }: { steps: FocusStep[]; step: number; onF
   );
 }
 
-function Refit({ when }: { when: boolean }) {
+function Refit({ when, size: visible }: { when: boolean; size: () => { width: number; height: number } }) {
   const { fitView } = useReactFlow();
   const width = useViewportStore((s) => s.width);
   const height = useViewportStore((s) => s.height);
   const first = useRef(true);
   const pending = useRef(false);
+  const unseen = useRef(false);
   const size = useRef({ width, height });
   useEffect(() => {
     if (first.current) {
       first.current = false;
+      unseen.current = !visible().width;
       return;
     }
     pending.current = true;
@@ -225,9 +227,10 @@ function Refit({ when }: { when: boolean }) {
   useEffect(() => {
     const resized = size.current.width !== width || size.current.height !== height;
     size.current = { width, height };
-    if (!resized || !pending.current) return;
-    pending.current = false;
-    fitView({ duration: 200 });
+    if (!resized || !visible().width || !(pending.current || unseen.current)) return;
+    const duration = unseen.current ? 0 : 200;
+    pending.current = unseen.current = false;
+    fitView({ duration });
   }, [width, height, fitView]);
   return null;
 }
