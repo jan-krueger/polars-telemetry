@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ReactFlow, Background, BackgroundVariant, MiniMap, Controls, useReactFlow, useStore, type Node, type NodeChange, type NodeSelectionChange, type Viewport,
+  ReactFlow, Background, BackgroundVariant, MiniMap, Controls, useReactFlow, useViewportStore, type Node, type NodeChangeset, type Viewport,
 } from "@xyflow/react";
 import PlanNode from "./PlanNode";
 import FlowEdge from "./FlowEdge";
@@ -123,8 +123,8 @@ function PlanView({ plan, positions, logical, selectedId, onSelect, thresholdMs,
     const { linked, channel, pane, box } = latest.current;
     if (linked && touched.current && !following.current) channel.publish({ ...shareView(viewport, size(), box), from: pane });
   }, []);
-  const onNodesChange = useCallback((changes: NodeChange[]) => {
-    const picked = changes.find((c): c is NodeSelectionChange => c.type === "select" && c.selected);
+  const onNodesChange = useCallback((changes: NodeChangeset) => {
+    const picked = changes.getByType("select").find((c) => c.selected);
     if (picked) latest.current.onSelect(Number(picked.id));
   }, []);
 
@@ -140,6 +140,7 @@ function PlanView({ plan, positions, logical, selectedId, onSelect, thresholdMs,
           minZoom={0.01}
           nodesDraggable={false}
           nodesConnectable={false}
+          elevateEdgesOnSelect={false}
           onlyRenderVisibleElements={fitted}
           onMove={onMove}
           onNodesChange={onNodesChange}
@@ -209,8 +210,8 @@ function Focus({ steps, step, onFocus }: { steps: FocusStep[]; step: number; onF
 
 function Refit({ when }: { when: boolean }) {
   const { fitView } = useReactFlow();
-  const width = useStore((s) => s.width);
-  const height = useStore((s) => s.height);
+  const width = useViewportStore((s) => s.width);
+  const height = useViewportStore((s) => s.height);
   const first = useRef(true);
   const pending = useRef(false);
   const size = useRef({ width, height });
@@ -233,8 +234,8 @@ function Refit({ when }: { when: boolean }) {
 
 function InView({ id, positions }: { id: number | null; positions: Positions }) {
   const { getViewport, setCenter } = useReactFlow();
-  const width = useStore((s) => s.width);
-  const height = useStore((s) => s.height);
+  const width = useViewportStore((s) => s.width);
+  const height = useViewportStore((s) => s.height);
   useEffect(() => {
     const at = id === null ? undefined : positions[String(id)];
     if (!at || !width) return;
@@ -283,7 +284,7 @@ function Follow({ linked, leads, channel, pane, box, size, following }: FollowPr
 }
 
 function Distance({ onChange, onFitted }: { onChange: (far: boolean) => void; onFitted: (fitted: boolean) => void }) {
-  const far = useStore((s) => {
+  const far = useViewportStore((s) => {
     const [x, y, zoom] = s.transform;
     return x === 0 && y === 0 && zoom === 1 ? null : zoom < FAR_ZOOM;
   });
