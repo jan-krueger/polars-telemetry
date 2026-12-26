@@ -36,7 +36,7 @@ polars_telemetry.install(Config(redaction=Redaction()))
 
 | Field | Default | Masks | Becomes |
 | --- | --- | --- | --- |
-| `strings` | on | quoted text, except column and alias names | `"<str>"` |
+| `strings` | on | quoted text, except column and alias names, and single-quoted text in error messages, except after `column` | `"<str>"`, `'<str>'` |
 | `numbers` | on | numbers, including `1.0000e-9` | `<num>` |
 | `temporal` | on | dates, datetimes, times, durations | `<date>`, `<datetime>`, `<time>`, `<duration>` |
 | `paths` | off | files scanned or written, a plugin's library path in an expression, and paths and URLs in error messages | `<path>` |

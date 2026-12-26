@@ -68,3 +68,17 @@ def test_random_values_with_quotes_never_leak():
         )
         leaked += [marker for pair in markers for marker in pair if marker in text]
     assert leaked == []
+
+
+@pytest.mark.filterwarnings("ignore::polars.exceptions.PolarsInefficientMapWarning")
+def test_a_value_quoted_in_a_python_error_stays_masked():
+    def parse(value: str) -> int:
+        return int(value)
+
+    frame = pl.LazyFrame({"s": ["zq7SECRET"]})
+    with (
+        profile(Config(redaction=Redaction())) as session,
+        pytest.raises(Exception, match="zq7SECRET"),
+    ):
+        frame.select(pl.col("s").map_elements(parse, return_dtype=pl.Int64)).collect()
+    assert "zq7SECRET" not in json.dumps(list(session.profiles()), ensure_ascii=False)

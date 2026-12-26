@@ -374,3 +374,25 @@ def test_a_password_in_a_scanned_url_never_reaches_a_receiver_by_default(isolate
     _dispatch.dispatch(_signed(query, "https://alice:zq7PASS@host/orders.parquet"))
     assert "zq7PASS" not in _all_text(plain[0])
     assert "https://<userinfo>@host/orders.parquet" in _all_text(plain[0])
+
+
+@pytest.mark.parametrize(
+    ("message", "masked"),
+    [
+        (
+            "ValueError: invalid literal for int() with base 10: 'zq7SECRET'",
+            "ValueError: invalid literal for int() with base <num>: '<str>'",
+        ),
+        ("KeyError: 'zq7SECRET'", "KeyError: '<str>'"),
+        (
+            "failed in column 'a' for 1 out of 1 values",
+            "failed in column 'a' for <num> out of <num> values",
+        ),
+        ("can't compare", "can't compare"),
+    ],
+)
+def test_single_quoted_text_in_an_error_message_is_masked_with_strings(query, message, masked):
+    failed = replace(query, failed=message)
+    assert redact_query(failed, Redaction()).failed == masked
+    kept = redact_query(failed, Redaction(strings=False)).failed or ""
+    assert ("zq7SECRET" in kept) == ("zq7SECRET" in message)

@@ -281,8 +281,15 @@ def _node(node: PlanNode, redaction: Redaction) -> PlanNode:
     return replace(node, **changes)  # type: ignore[arg-type]
 
 
+_SINGLE_QUOTED = re.compile(r"(?<![\w'])(?<!column )'[^'\n]*'(?![\w'])")
+
+
 def _message(text: str, redaction: Redaction) -> str:
-    return redact(message_paths(text) if redaction.paths else text, redaction)
+    if redaction.paths:
+        text = message_paths(text)
+    if redaction.strings:
+        text = _SINGLE_QUOTED.sub("'<str>'", text)
+    return redact(text, redaction)
 
 
 def redact_query(query: Query, redaction: Redaction = LITERALS) -> Query:
