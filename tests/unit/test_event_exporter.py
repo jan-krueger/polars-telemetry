@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 from typing import Any
 from uuid import uuid4
 
@@ -174,3 +175,26 @@ def test_a_rotated_file_continues_the_same_stream(tmp_path):
     assert after[0]["id"] == before[0]["id"]
     assert after[0]["seq"] > before[-1]["seq"]
     assert (before[0]["service"], before[0]["environment"]) == (None, None)
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+def test_a_forked_child_writes_a_stream_of_its_own(tmp_path):
+    path = tmp_path / "events.jsonl"
+    exporter = FileEventExporter(path)
+    query = _query()
+    exporter.started(query)
+    exporter.progress(_progress(query, 2))
+    pid = os.fork()
+    if pid == 0:
+        try:
+            exporter.export(_query())
+        finally:
+            os._exit(0)
+    os.waitpid(pid, 0)
+    exporter.close()
+    events = _events(path)
+    processes = [e for e in events if e["type"] == "process"]
+    assert len({p["id"] for p in processes}) == 2
+    assert {p["pid"] for p in processes} == {os.getpid(), pid}
+    assert [e["type"] for e in events].count("query.progress") == 1

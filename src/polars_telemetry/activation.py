@@ -143,16 +143,20 @@ _MONITORING_ENV = (
 _DESCRIBE_ENV = "POLARS_STREAM_ALWAYS_PREPARE_VISUALIZATION_DATA"
 
 
-def _monitoring_on(*, describe_fallbacks: bool) -> Before:
+def _settings() -> Before:
+    keys = (*_MONITORING_ENV, _DESCRIBE_ENV)
+    return Before(_engine_affinity(), {key: os.environ.get(key) for key in keys})
+
+
+def _monitoring_on(before: Before, *, describe_fallbacks: bool) -> None:
     import polars as pl
 
-    keys = (*_MONITORING_ENV, _DESCRIBE_ENV)
-    before = Before(_engine_affinity(), {key: os.environ.get(key) for key in keys})
     pl.Config.enable_monitoring()
     _restore_env(before, _MONITORING_ENV[1:])
+    if before.monitoring[_MONITORING_ENV[0]] is None:
+        os.unsetenv(_MONITORING_ENV[0])
     if describe_fallbacks and before.monitoring[_DESCRIBE_ENV] is None:
         os.environ[_DESCRIBE_ENV] = "1"
-    return before
 
 
 def _monitoring_off(before: Before | None) -> None:
@@ -278,8 +282,6 @@ def _install(
 
     import polars as pl
 
-    binding = mod.bind()
-
     if not hasattr(pl.Config, "enable_monitoring"):
         _log.warning(
             "polars-telemetry: polars %s has no query monitoring API (need %s); "
@@ -287,15 +289,18 @@ def _install(
             pl.__version__,
             f"polars {SUPPORTED}",
         )
-        mod.unbind(binding)
         return None
 
-    before = _monitoring_on(describe_fallbacks=(config or Config()).describe_fallbacks)
+    binding = mod.bind()
+    before = _settings()
     try:
+        _monitoring_on(before, describe_fallbacks=(config or Config()).describe_fallbacks)
         return _activate(binding, config, exporters, before, scoped=scoped)
     except BaseException:
-        _monitoring_off(before)
-        mod.unbind(binding)
+        try:
+            _monitoring_off(before)
+        finally:
+            mod.unbind(binding)
         raise
 
 

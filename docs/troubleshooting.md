@@ -77,6 +77,17 @@ queries, with or without polars-telemetry.
   `"forkserver"`, as Polars recommends. `fork` is the default on Linux before
   Python 3.14.
 
+## A child process fails with "query monitoring requires the polars_cloud package"
+
+Polars turns monitoring on with the `POLARS_QUERY_MONITORING` environment
+variable. `install()` keeps it out of the environment child processes inherit,
+so a child runs Polars without monitoring unless it calls `install()` itself.
+
+- A child started with an environment copied from `os.environ`, as in
+  `subprocess.run(..., env={**os.environ, ...})`, still gets it.
+- Fix: leave `POLARS_QUERY_MONITORING` out of that copy, or call `install()` in
+  the child.
+
 ## The viewer forgets my sessions
 
 The browser keeps no site data, as in a private window or with the page

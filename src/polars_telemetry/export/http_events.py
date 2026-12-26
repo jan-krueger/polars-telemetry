@@ -14,6 +14,7 @@ import logging
 import os
 import threading
 import time
+import weakref
 from collections import deque
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -76,9 +77,12 @@ class HttpEventExporter:
         if parts.scheme not in {"http", "https"} or not parts.hostname:
             msg = f"url must be http:// or https:// with a host, got {url!r}"
             raise ValueError(msg)
-        token = token or os.environ.get(_ENV) or os.environ.get("NUNATAK_TOKEN")
+        token = (token or os.environ.get(_ENV) or os.environ.get("NUNATAK_TOKEN") or "").strip()
         if not token:
             msg = f"token is required: pass token= or set {_ENV}"
+            raise ValueError(msg)
+        if not (token.isascii() and token.isprintable()) or " " in token:
+            msg = "token must be printable ASCII without spaces"
             raise ValueError(msg)
         if max_queue_bytes <= 0:
             msg = f"max_queue_bytes must be positive, got {max_queue_bytes}"
@@ -91,21 +95,27 @@ class HttpEventExporter:
         self._token = token
         self._timeout = timeout
         self._max_queue_bytes = max_queue_bytes
-        self._stream = Stream(service, environment)
+        self._service = service
+        self._environment = environment
+        self._refused = False
+        self._warned: set[str] = set()
+        self.errors = 0
+        """How many requests have failed."""
+        self.dropped = 0
+        """How many events were dropped without being sent."""
+        self._start_stream()
+        _EXPORTERS.add(self)
+
+    def _start_stream(self) -> None:
+        self._stream = Stream(self._service, self._environment)
         self._process = self._stream.process()
         self._cond = threading.Condition()
         self._queue: deque[_Pending] = deque()
         self._queued = 0
         self._due = False
         self._closing = False
-        self._refused = False
         self._thread: threading.Thread | None = None
         self._connection: http.client.HTTPConnection | None = None
-        self._warned: set[str] = set()
-        self.errors = 0
-        """How many requests have failed."""
-        self.dropped = 0
-        """How many events were dropped without being sent."""
 
     def started(self, query: Query) -> None:
         self._enqueue(started_event(query), urgent=True, droppable=False)
@@ -285,6 +295,18 @@ class HttpEventExporter:
             doing,
             problem,
         )
+
+
+_EXPORTERS: weakref.WeakSet[HttpEventExporter] = weakref.WeakSet()
+
+
+def _after_fork_in_child() -> None:
+    for exporter in list(_EXPORTERS):
+        exporter._start_stream()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 def _retry_after(value: str | None) -> float | None:

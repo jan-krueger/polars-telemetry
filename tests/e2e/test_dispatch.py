@@ -375,3 +375,39 @@ def test_an_unexpected_ir_is_reported(monkeypatch, caplog):
     monkeypatch.setattr(activation, "probe", lambda binding: _capabilities(ir_payload_ok=False))
     assert polars_telemetry.install(exporter=Collect()) is not None
     assert any("unexpected IR plan" in r.getMessage() for r in caplog.records)
+
+
+def test_a_child_process_runs_polars_without_inheriting_monitoring():
+    import os
+    import subprocess
+    import sys
+
+    polars_telemetry.install(exporter=Collect())
+    assert os.environ.get("POLARS_QUERY_MONITORING") == "1"
+    code = (
+        "import os, polars as pl; pl.LazyFrame({'a': [1]}).collect(); "
+        "print(os.environ.get('POLARS_QUERY_MONITORING'))"
+    )
+    child = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
+    )
+    assert child.returncode == 0, child.stderr
+    assert child.stdout.strip() == "None"
+    polars_telemetry.uninstall()
+    _nothing_left_behind()
+
+
+def test_install_failing_to_enable_monitoring_leaves_nothing_behind(monkeypatch):
+    enable = polars.Config.enable_monitoring
+
+    def broken(active: bool | None = True, **kwargs: object) -> object:
+        if active:
+            msg = "monitoring failed"
+            raise RuntimeError(msg)
+        return enable(active, **kwargs)
+
+    monkeypatch.setattr(polars.Config, "enable_monitoring", broken)
+    with pytest.raises(RuntimeError, match="monitoring failed"):
+        polars_telemetry.install(exporter=Collect())
+    monkeypatch.undo()
+    _nothing_left_behind()

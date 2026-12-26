@@ -352,3 +352,47 @@ def test_paths_masks_paths_and_urls_in_error_messages(query, message):
     failed = replace(query, failed=message)
     assert "zq7CLIENT" not in (redact_query(failed, Redaction(paths=True)).failed or "")
     assert "zq7CLIENT" in (redact_query(failed, Redaction()).failed or "")
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("https://alice:zq7PASS@host/x.parquet", "https://<userinfo>@host/x.parquet"),
+        ("https://zq7TOKEN@github.com/a/b.csv", "https://<userinfo>@github.com/a/b.csv"),
+        ("s3://bucket/k@v/x.parquet", "s3://bucket/k@v/x.parquet"),
+        ('col("e") == "a@b.com"', 'col("e") == "a@b.com"'),
+    ],
+)
+def test_a_user_and_password_in_a_url_is_masked_without_a_redaction(text, masked):
+    assert redact(text, URL_QUERIES) == masked
+    assert redact(masked, URL_QUERIES) == masked
+
+
+def test_a_password_in_a_scanned_url_never_reaches_a_receiver_by_default(isolated, query):
+    plain: list[Query] = []
+    _dispatch.add(plain.append, "plain")
+    _dispatch.dispatch(_signed(query, "https://alice:zq7PASS@host/orders.parquet"))
+    assert "zq7PASS" not in _all_text(plain[0])
+    assert "https://<userinfo>@host/orders.parquet" in _all_text(plain[0])
+
+
+@pytest.mark.parametrize(
+    ("message", "masked"),
+    [
+        (
+            "ValueError: invalid literal for int() with base 10: 'zq7SECRET'",
+            "ValueError: invalid literal for int() with base <num>: '<str>'",
+        ),
+        ("KeyError: 'zq7SECRET'", "KeyError: '<str>'"),
+        (
+            "failed in column 'a' for 1 out of 1 values",
+            "failed in column 'a' for <num> out of <num> values",
+        ),
+        ("can't compare", "can't compare"),
+    ],
+)
+def test_single_quoted_text_in_an_error_message_is_masked_with_strings(query, message, masked):
+    failed = replace(query, failed=message)
+    assert redact_query(failed, Redaction()).failed == masked
+    kept = redact_query(failed, Redaction(strings=False)).failed or ""
+    assert ("zq7SECRET" in kept) == ("zq7SECRET" in message)
