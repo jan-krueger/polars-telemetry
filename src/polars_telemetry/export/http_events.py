@@ -76,9 +76,12 @@ class HttpEventExporter:
         if parts.scheme not in {"http", "https"} or not parts.hostname:
             msg = f"url must be http:// or https:// with a host, got {url!r}"
             raise ValueError(msg)
-        token = token or os.environ.get(_ENV) or os.environ.get("NUNATAK_TOKEN")
+        token = (token or os.environ.get(_ENV) or os.environ.get("NUNATAK_TOKEN") or "").strip()
         if not token:
             msg = f"token is required: pass token= or set {_ENV}"
+            raise ValueError(msg)
+        if not (token.isascii() and token.isprintable()) or " " in token:
+            msg = "token must be printable ASCII without spaces"
             raise ValueError(msg)
         if max_queue_bytes <= 0:
             msg = f"max_queue_bytes must be positive, got {max_queue_bytes}"

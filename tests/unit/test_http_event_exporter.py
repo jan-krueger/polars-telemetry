@@ -249,3 +249,18 @@ def test_without_a_token_the_exporter_says_how_to_give_one(token, monkeypatch):
     monkeypatch.delenv("NUNATAK_TOKEN", raising=False)
     with pytest.raises(ValueError, match="POLARS_TELEMETRY_TOKEN"):
         HttpEventExporter("https://events.example.com", token=token)
+
+
+def test_whitespace_around_the_token_is_dropped(stub):
+    server = stub()
+    exporter = HttpEventExporter(server.url, token="  abc.def\n")
+    exporter.export(_query())
+    exporter.close()
+    assert server.requests[0]["headers"]["Authorization"] == "Bearer abc.def"
+
+
+@pytest.mark.parametrize("token", ["abc\ndef", "abc def", "abc\x00", "tök"])
+def test_a_token_that_cannot_be_sent_is_rejected_without_showing_it(token):
+    with pytest.raises(ValueError, match="printable ASCII") as raised:
+        HttpEventExporter("https://events.example.com", token=token)
+    assert "abc" not in str(raised.value)
