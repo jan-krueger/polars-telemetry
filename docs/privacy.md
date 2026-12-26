@@ -43,7 +43,7 @@ polars_telemetry.install(Config(redaction=Redaction()))
 | `call_site` | off | the file, line and function that ran the query | dropped |
 | `labels` | off | labels set with `label()` | dropped |
 | `custom` | none | your own rule, applied to every expression and error message after the others | whatever it returns |
-| `url_queries` | on, **even without a redaction** | a URL's query string, in paths, expressions and error messages | `?<query>` |
+| `url_queries` | on, **even without a redaction** | a URL's query string, and a user and password before its host, in paths, expressions and error messages | `?<query>`, `<userinfo>` |
 
 Masking keeps the structure and column names:
 
@@ -71,6 +71,8 @@ in the query string, and Polars keeps the whole URL in the plan.
 - Every exporter masks the query string, with or without a redaction:
   `https://bucket.s3.amazonaws.com/data/orders.parquet?<query>`. The bucket and
   path stay.
+- So is a user and password before the host:
+  `https://<userinfo>@host/data/orders.parquet`.
 - `s3://` paths and credentials passed as `storage_options` are never in the
   plan.
 

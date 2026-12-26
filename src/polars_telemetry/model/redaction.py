@@ -58,7 +58,8 @@ class Redaction:
 
     url_queries: bool = True
     """A URL's query string becomes `?<query>`: in a presigned or SAS URL it is a
-    credential. On for every receiver, with or without a redaction, unless a
+    credential. So does a user and password before its host, which becomes
+    `<userinfo>`. On for every receiver, with or without a redaction, unless a
     redaction turns it off."""
 
     @property
@@ -140,11 +141,12 @@ def plugin_libraries(text: str) -> str:
 
 
 _URL_QUERY = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s\"'?#]*)\?[^\s\"'#),\]]*")
+_URL_USERINFO = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.\-]*://)[^\s\"'/?#@]+@")
 
 
 def url_queries(text: str) -> str:
-    """Text with every URL's query string replaced by `?<query>`."""
-    return _URL_QUERY.sub(r"\1?<query>", text)
+    """Text with each URL's query string as `?<query>` and its `user:password@` as `<userinfo>@`."""
+    return _URL_QUERY.sub(r"\1?<query>", _URL_USERINFO.sub(r"\1<userinfo>@", text))
 
 
 # A path or URL inside an error message: a scheme, a drive, or slashes
