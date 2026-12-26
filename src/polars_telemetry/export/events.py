@@ -31,6 +31,7 @@ import os
 import socket
 import threading
 import time
+import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -131,14 +132,17 @@ class FileEventExporter:
     """
 
     __slots__ = (
+        "__weakref__",
         "_buffer",
         "_buffered",
         "_buffered_at",
         "_closed",
+        "_environment",
         "_file",
         "_gzip",
         "_lock",
         "_opened",
+        "_service",
         "_stream",
     )
 
@@ -151,14 +155,20 @@ class FileEventExporter:
         max_bytes: int = DEFAULT_MAX_BYTES,
     ) -> None:
         self._file = RotatingFile(path, max_bytes, "event")
-        self._stream = Stream(service, environment)
+        self._service = service
+        self._environment = environment
         self._gzip = self._file.path.suffix == ".gz"
+        self._closed = False
+        self._start_stream()
+        _EXPORTERS.add(self)
+
+    def _start_stream(self) -> None:
+        self._stream = Stream(self._service, self._environment)
         self._lock = threading.Lock()
         self._buffer: list[str] = []
         self._buffered = 0
         self._buffered_at = 0.0
         self._opened = False
-        self._closed = False
 
     @property
     def path(self) -> Path:
@@ -227,3 +237,15 @@ class FileEventExporter:
 
     def _encode(self, data: bytes) -> bytes:
         return gzip.compress(data, compresslevel=6) if self._gzip else data
+
+
+_EXPORTERS: weakref.WeakSet[FileEventExporter] = weakref.WeakSet()
+
+
+def _after_fork_in_child() -> None:
+    for exporter in list(_EXPORTERS):
+        exporter._start_stream()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)

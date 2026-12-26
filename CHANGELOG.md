@@ -15,6 +15,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 - Viewer: "Show both plans" showed an empty logical plan until it was fitted by
   hand.
+- A child process started after `install()`, with `subprocess` or a `spawn` or
+  `forkserver` pool, failed on its first query: it inherited Polars' monitoring
+  setting without polars-telemetry.
+- `polars-telemetry insights --write` given one of its input files emptied it;
+  it now refuses.
+- `HttpEventExporter` strips whitespace around the token and rejects one it
+  cannot send, at construction. A token ending in a newline stopped the
+  sending thread and printed the token in its traceback.
+- `HttpEventExporter` and `FileEventExporter` start a stream of their own in a
+  forked child: the child no longer shares the parent's connection, lock, queue
+  or stream id.
+- A user and password in a URL, as in `https://user:pass@host/data.parquet`, is
+  masked with the query string, with or without a redaction.
+- `Redaction(strings=True)` masks single-quoted text in error messages, such as
+  the value in a Python UDF's `ValueError`.
+- A failed `install()` no longer leaves its stand-in module behind.
 
 ## [0.12.0] - 2026-11-24
 
