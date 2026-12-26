@@ -48,6 +48,9 @@ def _insights(args: argparse.Namespace, out: TextIO) -> int:
     results: list[tuple[Path, Query, tuple[Finding, ...]]] = []
     skipped: list[tuple[Path, Skipped]] = []
     unreadable = False
+    if args.write is not None and any(_same_file(args.write, path) for path in args.files):
+        print(f"polars-telemetry: --write {args.write} is one of the input files", file=sys.stderr)
+        return 2
     with contextlib.ExitStack() as stack:
         written = stack.enter_context(args.write.open("wb")) if args.write else None
         for path in args.files:
@@ -76,6 +79,13 @@ def _insights(args: argparse.Namespace, out: TextIO) -> int:
         return 2
     failing = _FAILS.get(args.fail_on or "", set())
     return int(any(f.level in failing for _, _, found in results for f in found))
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return a.samefile(b)
+    except OSError:
+        return False
 
 
 def _with_insights(line: Line, found: tuple[Finding, ...]) -> Line:

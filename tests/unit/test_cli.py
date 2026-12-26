@@ -77,6 +77,18 @@ def test_write_adds_insights_and_keeps_every_line(q20: Path, tmp_path: Path):
     assert all("insights" in json.loads(line) for line in lines[:3])
 
 
+@pytest.mark.parametrize("spelling", ["same", "relative"])
+def test_write_refuses_to_overwrite_an_input(q20: Path, monkeypatch, capsys, spelling):
+    before = q20.read_bytes()
+    target = q20
+    if spelling == "relative":
+        monkeypatch.chdir(q20.parent)
+        target = Path(".") / q20.name
+    assert main(["insights", str(q20), "--write", str(target)]) == 2
+    assert "is one of the input files" in capsys.readouterr().err
+    assert q20.read_bytes() == before
+
+
 def test_a_file_that_cannot_be_read_is_reported_and_the_rest_still_run(
     q20: Path, tmp_path: Path, capsys
 ):
