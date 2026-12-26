@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -48,6 +49,7 @@ class Stub:
                 lines = gzip.decompress(body).decode().splitlines()
                 stub.requests.append(
                     {
+                        "client": self.client_address,
                         "path": self.path,
                         "headers": dict(self.headers),
                         "events": [json.loads(line) for line in lines],
@@ -264,3 +266,51 @@ def test_a_token_that_cannot_be_sent_is_rejected_without_showing_it(token):
     with pytest.raises(ValueError, match="printable ASCII") as raised:
         HttpEventExporter("https://events.example.com", token=token)
     assert "abc" not in str(raised.value)
+
+
+def _wait(pid: int, timeout: float = 10.0) -> int:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            return os.waitstatus_to_exitcode(status)
+        time.sleep(0.02)
+    os.kill(pid, 9)
+    os.waitpid(pid, 0)
+    pytest.fail("the forked child hung")
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+def test_a_forked_child_sends_its_own_stream_on_its_own_connection(stub):
+    server = stub(keep_alive=True)
+    exporter = HttpEventExporter(server.url, token="t")
+    exporter.export(_query())
+    _until(lambda: len(server.requests) == 1)
+    held, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with exporter._cond:
+            held.set()
+            release.wait(10)
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    held.wait(5)
+    pid = os.fork()
+    if pid == 0:
+        try:
+            exporter.export(_query())
+            exporter.close()
+        finally:
+            os._exit(0)
+    release.set()
+    holder.join()
+    assert _wait(pid) == 0
+    _until(lambda: len(server.requests) == 2)
+    exporter.close()
+    parent, child = server.requests
+    assert child["client"] != parent["client"]
+    assert child["events"][0]["id"] != parent["events"][0]["id"]
+    assert child["events"][0]["pid"] == pid
+    assert [e["type"] for e in child["events"]] == ["process", "query.finished"]
